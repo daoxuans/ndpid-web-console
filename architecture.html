@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>nDPId Web Console — 架构与数据流图</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0f172a; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; padding: 30px; }
+  h1 { text-align: center; font-size: 1.4rem; margin-bottom: 8px; font-weight: 600; }
+  .subtitle { text-align: center; color: #64748b; font-size: 0.85rem; margin-bottom: 30px; }
+
+  .diagram { max-width: 1200px; margin: 0 auto; position: relative; }
+  .row { display: flex; justify-content: center; align-items: center; gap: 20px; margin-bottom: 10px; position: relative; }
+  .row-label { position: absolute; left: -40px; top: 50%; transform: translateY(-50%); font-size: 0.7rem; color: #64748b; writing-mode: vertical-rl; letter-spacing: 0.1em; }
+
+  .box { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 14px 18px; text-align: center; position: relative; min-width: 130px; }
+  .box-title { font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+  .box-desc { font-size: 0.7rem; color: #94a3b8; }
+  .box-sub { font-size: 0.65rem; color: #64748b; margin-top: 4px; font-family: monospace; }
+
+  /* Color variants */
+  .box-capture { border-color: #059669; }
+  .box-capture .box-title { color: #34d399; }
+  .box-relay { border-color: #d97706; }
+  .box-relay .box-title { color: #fbbf24; }
+  .box-backend { border-color: #3b82f6; }
+  .box-backend .box-title { color: #60a5fa; }
+  .box-frontend { border-color: #8b5cf6; }
+  .box-frontend .box-title { color: #a78bfa; }
+  .box-data { border-color: #ec4899; }
+  .box-data .box-title { color: #f472b6; }
+  .box-custom { border-color: #14b8a6; }
+  .box-custom .box-title { color: #2dd4bf; }
+  .box-system { border-color: #64748b; }
+  .box-system .box-title { color: #94a3b8; }
+
+  .badge { display: inline-block; background: #334155; color: #94a3b8; font-size: 0.6rem; padding: 1px 6px; border-radius: 3px; margin-left: 4px; font-family: monospace; }
+
+  /* Arrow connectors */
+  .arrow-wrap { display: flex; align-items: center; justify-content: center; position: relative; min-width: 40px; }
+  .arrow-h { width: 50px; height: 2px; background: #475569; position: relative; flex-shrink: 0; }
+  .arrow-h::after { content: ''; position: absolute; right: -6px; top: -4px; width: 0; height: 0; border-left: 7px solid #475569; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+  .arrow-label { position: absolute; font-size: 0.6rem; color: #64748b; white-space: nowrap; top: -16px; left: 50%; transform: translateX(-50%); }
+
+  .arrow-v { width: 2px; height: 30px; background: #475569; margin: 0 auto; position: relative; }
+  .arrow-v::after { content: ''; position: absolute; bottom: -6px; left: -5px; width: 0; height: 0; border-top: 7px solid #475569; border-left: 5px solid transparent; border-right: 5px solid transparent; }
+  .arrow-v-up { width: 2px; height: 30px; background: #475569; margin: 0 auto; position: relative; }
+  .arrow-v-up::after { content: ''; position: absolute; top: -6px; left: -5px; width: 0; height: 0; border-bottom: 7px solid #475569; border-left: 5px solid transparent; border-right: 5px solid transparent; }
+
+  /* Labels on vertical arrows */
+  .vlabel { position: absolute; font-size: 0.55rem; color: #64748b; left: 10px; top: 50%; transform: translateY(-50%); white-space: nowrap; }
+
+  /* Section dividers */
+  .section { border-top: 1px solid #1e293b; margin: 20px 0 18px; padding-top: 16px; }
+  .section-title { font-size: 0.75rem; color: #475569; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px; text-align: center; }
+
+  .layer-indicator { font-size: 0.6rem; color: #475569; text-align: center; margin: 4px 0; letter-spacing: 0.05em; }
+
+  /* Flow data box */
+  .flow-group { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+
+  .json-preview { background: #0f172a; border: 1px dashed #334155; border-radius: 4px; padding: 6px 10px; font-family: monospace; font-size: 0.55rem; color: #64748b; max-width: 240px; text-align: left; line-height: 1.6; overflow: hidden; }
+
+  .highlight { color: #f472b6; }
+  .highlight-proto { color: #2dd4bf; }
+  .highlight-num { color: #fbbf24; }
+
+  .flow-badge { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 0.55rem; font-family: monospace; margin: 1px; }
+  .fb-daemon { background: #1e293b; color: #94a3b8; }
+  .fb-flow { background: #052e16; color: #22c55e; }
+  .fb-packet { background: #1e3a5f; color: #60a5fa; }
+  .fb-error { background: #7f1d1d; color: #fca5a5; }
+
+  .ai-tag { background: #0f766e; color: #99f6e4; padding: 1px 6px; border-radius: 3px; font-size: 0.55rem; }
+
+  .footer { text-align: center; margin-top: 30px; font-size: 0.7rem; color: #475569; }
+</style>
+</head>
+<body>
+
+<h1>nDPId Web Console — 架构与数据流</h1>
+<p class="subtitle">从网卡流量到 Web 仪表盘的完整链路</p>
+
+<div class="diagram">
+
+  <!-- ==================== LAYER 1: Capture ==================== -->
+  <div class="section-title">▸ 采集分析引擎层 (Data Plane)</div>
+
+  <div class="row">
+    <div class="box box-system" style="min-width:100px">
+      <div class="box-title">🌐 网卡</div>
+      <div class="box-desc">ens34 / ens64</div>
+      <div class="box-sub">原始网络流量</div>
+    </div>
+
+    <div class="arrow-wrap"><div class="arrow-h"></div><div class="arrow-label">libpcap 抓包</div></div>
+
+    <div class="box box-capture" style="min-width:160px">
+      <div class="box-title">nDPId <span class="badge">C 守护进程</span></div>
+      <div class="box-desc">多线程抓包 + DPI 分析</div>
+      <div class="box-sub">
+        <span class="flow-badge fb-flow">new</span>
+        <span class="flow-badge fb-flow">detected</span>
+        <span class="flow-badge fb-flow">guessed</span>
+        <span class="flow-badge fb-flow">end</span>
+      </div>
+    </div>
+
+    <div class="arrow-wrap"><div class="arrow-h" style="width:40px"></div><div class="arrow-label" style="font-size:0.55rem">ndpi_serializer</div></div>
+
+    <div class="box box-custom" style="min-width:140px">
+      <div class="box-title">
+        libnDPI <span class="badge">.so</span>
+      </div>
+      <div class="box-desc">
+        <span class="ai-tag">AI</span> 自定义协议
+      </div>
+      <div class="box-sub" style="font-size:0.6rem; line-height:1.5">
+        Ollama · vLLM · Triton<br>
+        MCP · GitHub Copilot
+      </div>
+    </div>
+  </div>
+
+  <div class="layer-indicator">▼ 原始包 → ndpi_detection_process_packet() → 协议匹配 → JSON 序列化</div>
+
+  <!-- JSON event output row -->
+  <div class="row" style="margin-top:4px">
+    <div style="width:100px"></div>
+    <div class="arrow-wrap" style="flex-direction:column;min-width:auto">
+      <div class="arrow-v"></div>
+      <div class="vlabel" style="left:-70px;top:40%;font-size:0.6rem;color:#64748b">5 位长度前缀 + JSON</div>
+    </div>
+    <div class="box box-data" style="min-width:180px">
+      <div class="box-title">JSON 事件流</div>
+      <div class="json-preview">
+<span class="highlight">00572</span>{<span class="highlight">"flow_event_id"</span>:7,<br>
+&nbsp;<span class="highlight">"flow_event_name"</span>:<span class="highlight-proto">"detected"</span>,<br>
+&nbsp;<span class="highlight">"thread_id"</span>:<span class="highlight-num">3</span>, <span class="highlight">"flow_id"</span>:<span class="highlight-num">42</span>,<br>
+&nbsp;<span class="highlight">"src_ip"</span>:<span class="highlight-proto">"10.0.0.5"</span>, <span class="highlight">"dst_ip"</span>:<span class="highlight-proto">"1.2.3.4"</span>,<br>
+&nbsp;<span class="highlight">"ndpi"</span>:{<span class="highlight">"proto"</span>:<span class="highlight-proto">"Ollama"</span>,<br>
+&nbsp;&nbsp;<span class="highlight">"confidence"</span>:{<span class="highlight-num">"6"</span>:<span class="highlight-proto">"DPI"</span>},<br>
+&nbsp;&nbsp;<span class="highlight">"category"</span>:<span class="highlight-proto">"Network"</span>}<br>
+}
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LAYER 2: Relay ==================== -->
+  <div class="section"></div>
+  <div class="section-title">▸ 事件中继层 (Control Plane)</div>
+
+  <div class="row">
+    <div class="box box-relay" style="min-width:180px">
+      <div class="box-title">nDPIsrvd <span class="badge">C 守护进程</span></div>
+      <div class="box-desc">JSON 缓冲 + 多路分发</div>
+      <div class="box-sub">
+        Collector ← UNIX socket Distributor → TCP :7000
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LAYER 3: Backend ==================== -->
+  <div class="section"></div>
+  <div class="section-title">▸ 后端聚合层 (Application Plane)</div>
+
+  <div class="row" style="flex-direction:column;gap:6px">
+    <!-- WebSocket Manager (alongside the rest) -->
+    <div style="display:flex;gap:20px;align-items:stretch;flex-wrap:wrap;justify-content:center">
+
+      <div class="box box-backend" style="min-width:170px">
+        <div class="box-title">EventConsumer</div>
+        <div class="box-desc">nDPIsrvd.py 事件接收</div>
+        <div class="box-sub" style="font-size:0.6rem">
+          onJsonLineRecvd() → aggregator.on_event()
+        </div>
+      </div>
+
+      <div class="arrow-wrap"><div class="arrow-h" style="width:30px"></div><div class="arrow-label">逐条</div></div>
+
+      <div class="box box-backend" style="min-width:170px">
+        <div class="box-title">Aggregator</div>
+        <div class="box-desc">9 种 Flow Event 处理</div>
+        <div class="box-sub" style="font-size:0.6rem;line-height:1.5">
+          protocol_counts · category_counts<br>
+          risk_counts · confidence_counts<br>
+          time_series · recent_flows
+        </div>
+      </div>
+
+      <div class="arrow-wrap"><div class="arrow-h" style="width:30px"></div><div class="arrow-label">每秒</div></div>
+
+      <div class="box box-backend" style="min-width:150px">
+        <div class="box-title">SnapshotPusher</div>
+        <div class="box-desc">定时推聚合快照</div>
+        <div class="box-sub"><span class="flow-badge fb-flow">snapshot</span> 每 1s</div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap;justify-content:center;margin-top:4px">
+      <div class="box box-backend" style="min-width:150px">
+        <div class="box-title">SessionManager</div>
+        <div class="box-desc">会话状态机</div>
+        <div class="box-sub">idle→starting→<span style="color:#22c55e">running</span>→stopping→stopped</div>
+      </div>
+
+      <div class="arrow-wrap"><div class="arrow-h" style="width:30px"></div><div class="arrow-label">管理</div></div>
+
+      <div class="box box-backend" style="min-width:180px">
+        <div class="box-title">CaptureRunner</div>
+        <div class="box-desc">nDPId + nDPIsrvd 进程管理</div>
+        <div class="box-sub">subprocess · SIGTERM/SIGKILL</div>
+      </div>
+
+      <div class="arrow-wrap"><div class="arrow-h" style="width:30px"></div><div class="arrow-label">子进程</div></div>
+
+      <div class="box box-system" style="min-width:100px">
+        <div class="box-title">⚙ nDPId</div>
+        <div class="box-desc">/opt/nDPId/</div>
+        <div class="box-sub" style="font-size:0.55rem">build-custom-ndpi/</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LAYER 4: Frontend ==================== -->
+  <div class="section"></div>
+  <div class="section-title">▸ 前端展示层 (Presentation Plane)</div>
+
+  <div class="row" style="flex-direction:column;gap:8px">
+    <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap;justify-content:center">
+
+      <div class="box box-frontend" style="min-width:120px">
+        <div class="box-title">WebSocket</div>
+        <div class="box-desc">/api/v1/sessions/:id/ws</div>
+        <div class="box-sub" style="font-size:0.55rem">
+          JSON: {"type":"snapshot","data":{...}}
+        </div>
+      </div>
+
+      <div class="arrow-wrap"><div class="arrow-h" style="width:30px"></div><div class="arrow-label">push</div></div>
+
+      <div class="box box-frontend" style="min-width:130px">
+        <div class="box-title">Pinia Store</div>
+        <div class="box-desc">session.ts</div>
+        <div class="box-sub">响应式状态</div>
+      </div>
+
+      <div class="arrow-wrap"><div class="arrow-h" style="width:30px"></div></div>
+
+      <div class="box box-frontend" style="min-width:110px">
+        <div class="box-title">Vue 3</div>
+        <div class="box-desc">ECharts 组件</div>
+        <div class="box-sub" style="font-size:0.55rem;line-height:1.5">
+          ProtocolTopN · DetectionPie<br>
+          RiskDistribution · FlowList<br>
+          StatsOverview · TimeTrend
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Summary data flow -->
+  <div class="section"></div>
+  <div class="section-title">▸ 数据流汇总</div>
+
+  <div class="row" style="gap:6px;flex-wrap:wrap">
+    <div class="box box-custom" style="min-width:140px;padding:10px">
+      <div class="box-title" style="font-size:0.7rem">① 抓包</div>
+      <div class="box-desc" style="font-size:0.6rem">libpcap 从网卡读取原始数据包</div>
+    </div>
+    <div class="arrow-wrap"><div class="arrow-h" style="width:20px"></div></div>
+    <div class="box box-custom" style="min-width:140px;padding:10px">
+      <div class="box-title" style="font-size:0.7rem">② DPI 分析</div>
+      <div class="box-desc" style="font-size:0.6rem">nDPI 协议识别→Ollama/vLLM等AI协议</div>
+    </div>
+    <div class="arrow-wrap"><div class="arrow-h" style="width:20px"></div></div>
+    <div class="box box-custom" style="min-width:140px;padding:10px">
+      <div class="box-title" style="font-size:0.7rem">③ JSON 事件</div>
+      <div class="box-desc" style="font-size:0.6rem">nDPId 序列化为长度前缀+JSON行→UNIX socket</div>
+    </div>
+    <div class="arrow-wrap"><div class="arrow-h" style="width:20px"></div></div>
+    <div class="box box-custom" style="min-width:140px;padding:10px">
+      <div class="box-title" style="font-size:0.7rem">④ 中继分发</div>
+      <div class="box-desc" style="font-size:0.6rem">nDPIsrvd 缓冲→TCP:7000 多路分发</div>
+    </div>
+    <div class="arrow-wrap"><div class="arrow-h" style="width:20px"></div></div>
+    <div class="box box-custom" style="min-width:140px;padding:10px">
+      <div class="box-title" style="font-size:0.7rem">⑤ 聚合</div>
+      <div class="box-desc" style="font-size:0.6rem">EventConsumer→Aggregator→累计统计</div>
+    </div>
+    <div class="arrow-wrap"><div class="arrow-h" style="width:20px"></div></div>
+    <div class="box box-custom" style="min-width:140px;padding:10px">
+      <div class="box-title" style="font-size:0.7rem">⑥ 推送</div>
+      <div class="box-desc" style="font-size:0.6rem">SnapshotPusher→WebSocket→Vue前端</div>
+    </div>
+  </div>
+
+  <!-- Event type reference -->
+  <div class="section"></div>
+  <div class="section-title">▸ nDPId 事件类型参考</div>
+  <div class="row" style="gap:8px;flex-wrap:wrap;font-size:0.65rem">
+    <div style="color:#94a3b8">Daemon Events (4):</div>
+    <span class="flow-badge fb-daemon">init</span>
+    <span class="flow-badge fb-daemon">shutdown</span>
+    <span class="flow-badge fb-daemon">reconnect</span>
+    <span class="flow-badge fb-daemon">status</span>
+    <div style="color:#94a3b8;margin-left:10px">Flow Events (9):</div>
+    <span class="flow-badge fb-flow">new</span>
+    <span class="flow-badge fb-flow">end</span>
+    <span class="flow-badge fb-flow">idle</span>
+    <span class="flow-badge fb-flow">update</span>
+    <span class="flow-badge fb-flow">analyse</span>
+    <span class="flow-badge fb-flow">guessed</span>
+    <span class="flow-badge fb-flow">detected</span>
+    <span class="flow-badge fb-flow">detection-update</span>
+    <span class="flow-badge fb-flow">not-detected</span>
+    <div style="color:#94a3b8;margin-left:10px">Packet Events (2):</div>
+    <span class="flow-badge fb-packet">packet</span>
+    <span class="flow-badge fb-packet">packet-flow</span>
+    <div style="color:#94a3b8;margin-left:10px">Error Events (17):</div>
+    <span class="flow-badge fb-error">datalink / L3 / L4 ...</span>
+  </div>
+
+  <!-- Folder structure -->
+  <div class="section"></div>
+  <div class="section-title">▸ 部署文件路径</div>
+  <div class="row" style="font-size:0.65rem;font-family:monospace;color:#94a3b8;line-height:1.8;flex-direction:column;gap:2px">
+    <div><span style="color:#2dd4bf">/opt/ndpi_custom/</span>               ← 自定义 nDPI 构建产物</div>
+    <div><span style="color:#2dd4bf">/opt/nDPI/</span>                       ← nDPI 源码 (含 AI 协议探测器)</div>
+    <div><span style="color:#60a5fa">/opt/nDPId/build-custom-ndpi/</span>     ← 链接自定义 nDPI 的 nDPId 构建</div>
+    <div><span style="color:#a78bfa">/opt/ndpid-web-console/backend/</span>   ← FastAPI 后端 (Python)</div>
+    <div><span style="color:#a78bfa">/opt/ndpid-web-console/frontend/</span>  ← Vue 3 前端</div>
+  </div>
+
+  <div class="footer">
+    nDPId Web Console · 基于 nDPId 1.7 · 自定义 nDPI 5.1.0 · 2026
+  </div>
+
+</div>
+</body>
+</html>

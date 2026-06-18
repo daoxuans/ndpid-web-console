@@ -1,0 +1,53 @@
+[Unit]
+Description=ISG-Probe Web Console — nDPI Traffic Analytics Dashboard
+Documentation=https://github.com/your-org/ndpid-web-console
+After=network.target network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/ndpid-web-console
+Environment="PATH=/opt/ndpid-web-console/backend/venv/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="COLLECTOR_SOCKET=/tmp/ndpid-distributor.sock"
+Environment="HOST=0.0.0.0"
+Environment="PORT=8000"
+Environment="DATA_DIR=/opt/ndpid-web-console/data"
+Environment="MAX_RECENT_FLOWS=200"
+Environment="SNAPSHOT_INTERVAL=1.0"
+
+# Start the backend API server
+ExecStart=/opt/ndpid-web-console/backend/venv/bin/uvicorn app.main:app \
+    --host 0.0.0.0 \
+    --port 8000 \
+    --log-level info \
+    --no-access-log
+
+# Graceful shutdown: SIGTERM (15s timeout), then SIGKILL
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=15
+SendSIGKILL=yes
+
+# Restart policy
+Restart=on-failure
+RestartSec=5
+StartLimitBurst=5
+StartLimitIntervalSec=60
+
+# Sandbox hardening (relaxed — needs to read collector socket)
+NoNewPrivileges=false
+PrivateTmp=false
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/ndpid-web-console/data /tmp
+ReadOnlyPaths=/opt/ndpid-web-console
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ndpid-web-console
+
+[Install]
+WantedBy=multi-user.target

@@ -29,7 +29,10 @@ function svcList(e: EndpointSummary): string {
     <div class="ep-grid">
       <div v-for="ep in endpoints" :key="ep.ip" class="ep-item">
         <div class="ep-top">
-          <span class="ep-ip">{{ ep.ip }}</span>
+          <div>
+            <span class="ep-ip">{{ ep.ip }}</span>
+            <span v-if="ep.owner" class="ep-owner">{{ ep.owner }}</span>
+          </div>
           <span class="ep-count">{{ ep.flow_count }} flows</span>
         </div>
         <div class="ep-row">

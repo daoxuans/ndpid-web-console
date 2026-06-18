@@ -20,7 +20,7 @@ export interface AgentFingerprint {
 }
 
 export interface EndpointSummary {
-  ip: string; flow_count: number
+  ip: string; owner: string; flow_count: number
   agents: Record<string,number>
   services: Record<string,number>
   hostnames: string[]

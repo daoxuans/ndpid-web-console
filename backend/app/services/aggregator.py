@@ -292,10 +292,17 @@ class Aggregator:
             if hostname:
                 entry["hostnames"].add(hostname)
 
+        # ── 已知设备归属人 ──
+        KNOWN_DEVICES = {
+            "192.168.1.150": "常官清",
+            "192.168.1.104": "常官清",
+        }
+
         result = []
         for ip, e in sorted(ip_map.items(), key=lambda x: -x[1]["flow_count"]):
             result.append({
                 "ip": e["ip"],
+                "owner": KNOWN_DEVICES.get(ip, ""),
                 "flow_count": e["flow_count"],
                 "agents": dict(sorted(e["agents"].items(), key=lambda x: -x[1])),
                 "services": dict(sorted(e["services"].items(), key=lambda x: -x[1])),
